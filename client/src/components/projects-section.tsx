@@ -1,196 +1,161 @@
-import { useQuery, useMutation } from "@tanstack/react-query";
 import { useState } from "react";
-import { useAuth } from "@/hooks/useAuth";
-import { useToast } from "@/hooks/use-toast";
-import { isUnauthorizedError } from "@/lib/authUtils";
-import { queryClient, apiRequest } from "@/lib/queryClient";
-import ProjectCard from "@/components/project-card";
-import { Button } from "@/components/ui/button";
-import type { Project, Category } from "@shared/schema";
+
+// Dummy data for projects
+const projects = [
+  {
+    id: 1,
+    title: "E-commerce Platform",
+    description: "Plataforma completa de e-commerce com React e Node.js",
+    imageUrl: "https://via.placeholder.com/400x300?text=E-commerce",
+    technologies: ["React", "Node.js", "PostgreSQL", "Stripe"],
+    category: "Web Development",
+    demoUrl: "#",
+    githubUrl: "#",
+    featured: true,
+    likesCount: 12,
+    viewsCount: 245
+  },
+  {
+    id: 2,
+    title: "Mobile Task Manager",
+    description: "Aplicativo móvel para gerenciamento de tarefas",
+    imageUrl: "https://via.placeholder.com/400x300?text=Task+Manager",
+    technologies: ["React Native", "Firebase", "TypeScript"],
+    category: "Mobile Development",
+    demoUrl: "#",
+    githubUrl: "#",
+    featured: false,
+    likesCount: 8,
+    viewsCount: 156
+  },
+  {
+    id: 3,
+    title: "Data Analytics Dashboard",
+    description: "Dashboard para visualização de dados em tempo real",
+    imageUrl: "https://via.placeholder.com/400x300?text=Dashboard",
+    technologies: ["Vue.js", "D3.js", "Python", "FastAPI"],
+    category: "Data Visualization",
+    demoUrl: "#",
+    githubUrl: "#",
+    featured: true,
+    likesCount: 15,
+    viewsCount: 320
+  }
+];
 
 export default function ProjectsSection() {
-  const { isAuthenticated } = useAuth();
-  const { toast } = useToast();
-  const [selectedCategory, setSelectedCategory] = useState<string>("all");
+  const [filter, setFilter] = useState("all");
 
-  const { data: categories } = useQuery<Category[]>({
-    queryKey: ["/api/categories"],
-    retry: false,
-  });
-
-  const { data: projects, isLoading } = useQuery<(Project & { category?: Category })[]>({
-    queryKey: ["/api/projects"],
-    retry: false,
-  });
-
-  // Filter projects based on selected category
-  const filteredProjects = projects?.filter(project => 
-    selectedCategory === "all" || project.categoryId === selectedCategory
-  ) || [];
-
-  // Like project mutation
-  const likeProjectMutation = useMutation({
-    mutationFn: async (projectId: string) => {
-      if (!isAuthenticated) {
-        throw new Error("Authentication required");
-      }
-      const response = await apiRequest("POST", `/api/projects/${projectId}/like`);
-      return response.json();
-    },
-    onSuccess: (data, projectId) => {
-      // Update the project in the cache
-      queryClient.setQueryData(["/api/projects"], (oldData: any) => {
-        if (!oldData) return oldData;
-        return oldData.map((project: Project) => 
-          project.id === projectId 
-            ? { ...project, likesCount: data.likesCount }
-            : project
-        );
-      });
-      
-      toast({
-        title: data.isLiked ? "Projeto curtido!" : "Curtida removida",
-        description: data.isLiked ? "Você curtiu este projeto" : "Você removeu a curtida",
-      });
-    },
-    onError: (error) => {
-      if (error.message === "Authentication required") {
-        toast({
-          title: "Login necessário",
-          description: "Faça login para curtir projetos",
-          variant: "destructive",
-        });
-        return;
-      }
-      
-      if (isUnauthorizedError(error)) {
-        toast({
-          title: "Unauthorized",
-          description: "You are logged out. Logging in again...",
-          variant: "destructive",
-        });
-        setTimeout(() => {
-          window.location.href = "/api/login";
-        }, 500);
-        return;
-      }
-      
-      toast({
-        title: "Erro",
-        description: "Não foi possível curtir o projeto",
-        variant: "destructive",
-      });
-    },
-  });
-
-  const handleLikeProject = (projectId: string) => {
-    likeProjectMutation.mutate(projectId);
-  };
-
-  const handleShareProject = (project: Project) => {
-    // Simple share functionality - can be enhanced with LinkedIn API integration
-    if (navigator.share) {
-      navigator.share({
-        title: project.title,
-        text: project.description,
-        url: project.demoUrl || window.location.href,
-      });
-    } else {
-      // Fallback - copy to clipboard
-      const shareText = `${project.title} - ${project.description}\n${project.demoUrl || window.location.href}`;
-      navigator.clipboard.writeText(shareText);
-      toast({
-        title: "Link copiado!",
-        description: "O link do projeto foi copiado para a área de transferência",
-      });
-    }
-  };
+  const filteredProjects = filter === "all" 
+    ? projects 
+    : projects.filter(project => project.category.toLowerCase().includes(filter));
 
   return (
-    <section id="projects" className="py-20 bg-white">
+    <section id="projects" className="py-20 bg-gray-50">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="text-center mb-16">
-          <h2 className="text-4xl font-bold text-gray-900 mb-6">Meus Projetos</h2>
-          <p className="text-xl text-gray-600 max-w-3xl mx-auto">
-            Uma coleção dos meus trabalhos mais recentes, demonstrando expertise em diversas tecnologias e soluções criativas.
+          <h2 className="text-3xl md:text-4xl font-bold text-gray-900 mb-4">
+            Meus Projetos
+          </h2>
+          <p className="text-lg text-gray-600 max-w-2xl mx-auto">
+            Explore alguns dos meus trabalhos mais recentes e projetos em destaque
           </p>
         </div>
 
-        {/* Filter Categories */}
-        <div className="flex flex-wrap justify-center mb-12 gap-4">
-          <Button
-            variant={selectedCategory === "all" ? "default" : "outline"}
-            onClick={() => setSelectedCategory("all")}
-            className="px-6 py-3 rounded-full font-medium transition-all duration-300"
-            data-testid="filter-all"
-          >
-            Todos os Projetos
-          </Button>
-          {categories?.map((category) => (
-            <Button
-              key={category.id}
-              variant={selectedCategory === category.id ? "default" : "outline"}
-              onClick={() => setSelectedCategory(category.id)}
-              className="px-6 py-3 rounded-full font-medium transition-all duration-300"
-              data-testid={`filter-${category.slug}`}
+        {/* Filter Buttons */}
+        <div className="flex justify-center mb-12">
+          <div className="flex flex-wrap gap-4">
+            <button
+              onClick={() => setFilter("all")}
+              className={`px-6 py-2 rounded-full font-medium transition-colors ${
+                filter === "all" 
+                  ? "bg-blue-600 text-white" 
+                  : "bg-white text-gray-700 hover:bg-gray-100"
+              }`}
             >
-              {category.name}
-            </Button>
-          ))}
+              Todos
+            </button>
+            <button
+              onClick={() => setFilter("web")}
+              className={`px-6 py-2 rounded-full font-medium transition-colors ${
+                filter === "web" 
+                  ? "bg-blue-600 text-white" 
+                  : "bg-white text-gray-700 hover:bg-gray-100"
+              }`}
+            >
+              Web
+            </button>
+            <button
+              onClick={() => setFilter("mobile")}
+              className={`px-6 py-2 rounded-full font-medium transition-colors ${
+                filter === "mobile" 
+                  ? "bg-blue-600 text-white" 
+                  : "bg-white text-gray-700 hover:bg-gray-100"
+              }`}
+            >
+              Mobile
+            </button>
+          </div>
         </div>
 
         {/* Projects Grid */}
-        {isLoading ? (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-            {[...Array(6)].map((_, i) => (
-              <div key={i} className="bg-white rounded-2xl shadow-lg overflow-hidden">
-                <div className="w-full h-56 bg-gray-200 animate-pulse"></div>
-                <div className="p-8">
-                  <div className="h-4 bg-gray-200 rounded animate-pulse mb-4"></div>
-                  <div className="h-6 bg-gray-200 rounded animate-pulse mb-3"></div>
-                  <div className="h-4 bg-gray-200 rounded animate-pulse mb-6"></div>
-                  <div className="flex space-x-2 mb-6">
-                    <div className="h-6 w-16 bg-gray-200 rounded-full animate-pulse"></div>
-                    <div className="h-6 w-20 bg-gray-200 rounded-full animate-pulse"></div>
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+          {filteredProjects.map((project) => (
+            <div key={project.id} className="bg-white rounded-xl shadow-lg overflow-hidden hover:shadow-xl transition-shadow">
+              <div className="relative">
+                <img 
+                  src={project.imageUrl} 
+                  alt={project.title} 
+                  className="w-full h-48 object-cover"
+                />
+                {project.featured && (
+                  <div className="absolute top-4 left-4 bg-yellow-400 text-black px-3 py-1 rounded-full text-sm font-medium">
+                    Destaque
                   </div>
-                  <div className="h-10 bg-gray-200 rounded animate-pulse"></div>
+                )}
+              </div>
+              
+              <div className="p-6">
+                <h3 className="text-xl font-bold text-gray-900 mb-2">{project.title}</h3>
+                <p className="text-gray-600 mb-4">{project.description}</p>
+                
+                {/* Technologies */}
+                <div className="flex flex-wrap gap-2 mb-4">
+                  {project.technologies.map((tech, index) => (
+                    <span 
+                      key={index} 
+                      className="bg-blue-100 text-blue-800 px-3 py-1 rounded-full text-sm"
+                    >
+                      {tech}
+                    </span>
+                  ))}
+                </div>
+
+                {/* Stats */}
+                <div className="flex justify-between items-center mb-4 text-sm text-gray-500">
+                  <span>❤️ {project.likesCount}</span>
+                  <span>👁️ {project.viewsCount}</span>
+                </div>
+
+                {/* Actions */}
+                <div className="flex gap-4">
+                  <a 
+                    href={project.demoUrl} 
+                    className="flex-1 bg-blue-600 text-white text-center py-2 rounded-lg hover:bg-blue-700 transition-colors"
+                  >
+                    Demo
+                  </a>
+                  <a 
+                    href={project.githubUrl} 
+                    className="flex-1 bg-gray-100 text-gray-700 text-center py-2 rounded-lg hover:bg-gray-200 transition-colors"
+                  >
+                    GitHub
+                  </a>
                 </div>
               </div>
-            ))}
-          </div>
-        ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-            {filteredProjects.map((project) => (
-              <ProjectCard
-                key={project.id}
-                project={project}
-                onLike={handleLikeProject}
-                onShare={handleShareProject}
-                isAuthenticated={isAuthenticated}
-                isLiking={likeProjectMutation.isPending}
-              />
-            ))}
-          </div>
-        )}
-
-        {filteredProjects.length === 0 && !isLoading && (
-          <div className="text-center py-16">
-            <i className="fas fa-search text-6xl text-gray-300 mb-6"></i>
-            <h3 className="text-2xl font-semibold text-gray-900 mb-4">
-              Nenhum projeto encontrado
-            </h3>
-            <p className="text-gray-600 mb-8">
-              Não há projetos nesta categoria no momento.
-            </p>
-            <Button
-              onClick={() => setSelectedCategory("all")}
-              className="bg-primary hover:bg-blue-600"
-              data-testid="button-show-all"
-            >
-              Ver Todos os Projetos
-            </Button>
-          </div>
-        )}
+            </div>
+          ))}
+        </div>
       </div>
     </section>
   );
